@@ -27,6 +27,9 @@ headlessly from Netlify.
 - **A filter for other tools on this site.** `apply_filters(
   'blueworx_subscription_name', '', $surecart_subscription_id )` returns the
   saved name, or '' when there is none. Forge uses it.
+- The Subscription names screen shows 50 subscriptions a page, reads up to 10,000
+  from SureCart and warns if there are more, and writes prices with each
+  currency's own decimals (a yen has none).
 
 ## [1.23.1] - 2026-09-23
 

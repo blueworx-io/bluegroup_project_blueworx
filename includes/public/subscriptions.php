@@ -154,7 +154,36 @@ function blueworx_subscription_to_array( $value ) {
 }
 
 /**
- * Reads subscriptions from SureCart's API, every page.
+ * The most pages of subscriptions read from SureCart in one go, at 100 a page.
+ */
+const BLUEWORX_SUBSCRIPTIONS_MAX_PAGES = 100;
+
+/**
+ * Whether the last read from SureCart stopped before the end of the list.
+ *
+ * @param bool|null $set Pass true or false to record it; null to just ask.
+ * @return bool
+ */
+function blueworx_subscriptions_truncated( $set = null ) {
+	static $truncated = false;
+
+	if ( null !== $set ) {
+		$truncated = (bool) $set;
+	}
+
+	/**
+	 * Lets a test or another source say the list is incomplete.
+	 *
+	 * @param bool $truncated Whether the list stops short of SureCart's total.
+	 */
+	return (bool) apply_filters( 'blueworx_subscriptions_truncated', $truncated );
+}
+
+/**
+ * Reads subscriptions from SureCart's API, every page up to a limit.
+ *
+ * When SureCart has more than the limit, blueworx_subscriptions_truncated()
+ * says so, so a screen can warn instead of presenting a short list as whole.
  *
  * @param string[]|null $customer_ids Only these customers' subscriptions; null for everybody's.
  * @return array|WP_Error Raw rows, or an error when SureCart cannot be asked.
@@ -166,8 +195,10 @@ function blueworx_subscriptions_surecart_request( $customer_ids ) {
 
 	$found = array();
 
+	blueworx_subscriptions_truncated( false );
+
 	try {
-		for ( $page = 1; $page <= 20; $page++ ) {
+		for ( $page = 1; $page <= BLUEWORX_SUBSCRIPTIONS_MAX_PAGES; $page++ ) {
 			$query = array(
 				'expand' => array( 'customer', 'price', 'price.product' ),
 				'limit'  => 100,
@@ -203,6 +234,10 @@ function blueworx_subscriptions_surecart_request( $customer_ids ) {
 
 			if ( array() === $data || count( $found ) >= $total ) {
 				break;
+			}
+
+			if ( BLUEWORX_SUBSCRIPTIONS_MAX_PAGES === $page ) {
+				blueworx_subscriptions_truncated( true );
 			}
 		}
 	} catch ( \Throwable $e ) {
@@ -387,6 +422,24 @@ function blueworx_subscriptions_for_user( $user_id ) {
 }
 
 /**
+ * How many decimal places a currency has: 0 for yen, 3 for dinar, otherwise 2.
+ *
+ * SureCart, like Stripe, gives amounts in the currency's smallest unit.
+ *
+ * @param string $currency ISO code.
+ * @return int
+ */
+function blueworx_subscription_currency_digits( $currency ) {
+	$currency = strtoupper( (string) $currency );
+
+	if ( in_array( $currency, array( 'BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'MGA', 'PYG', 'RWF', 'UGX', 'VND', 'VUV', 'XAF', 'XOF', 'XPF' ), true ) ) {
+		return 0;
+	}
+
+	return in_array( $currency, array( 'BHD', 'JOD', 'KWD', 'OMR', 'TND' ), true ) ? 3 : 2;
+}
+
+/**
  * An amount in minor units as money: "£240.00".
  *
  * @param int    $amount   Minor units.
@@ -400,7 +453,7 @@ function blueworx_subscription_money( $amount, $currency ) {
 		'EUR' => '€',
 	);
 
-	$figure = number_format( $amount / 100, 2, '.', ',' );
+	$figure = number_format( $amount / pow( 10, blueworx_subscription_currency_digits( $currency ) ), blueworx_subscription_currency_digits( $currency ), '.', ',' );
 
 	return isset( $symbols[ $currency ] ) ? $symbols[ $currency ] . $figure : trim( $currency . ' ' . $figure );
 }

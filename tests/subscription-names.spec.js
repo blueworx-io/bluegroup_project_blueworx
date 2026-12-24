@@ -95,6 +95,19 @@ const ROWS = [
     },
     current_period_end_at: noon(2027, 6, 1),
   },
+  {
+    id: 'sub-bbbb-yen',
+    status: 'active',
+    customer: { id: 'cus_B', name: 'Other Person', email: 'other@example.invalid' },
+    price: {
+      amount: 5000,
+      currency: 'jpy',
+      recurring_interval: 'month',
+      recurring_interval_count: 1,
+      product: { name: 'Tokyo Email' },
+    },
+    current_period_end_at: noon(2027, 7, 1),
+  },
 ];
 
 const FIXTURE_PLUGIN = `<?php
@@ -108,6 +121,14 @@ const FIXTURE_PLUGIN = `<?php
 add_filter( 'blueworx_subscriptions_raw', function () {
 	// Every row, whoever is asking: scoping to the client is the plugin's job.
 	return json_decode( '${JSON.stringify(ROWS).replace(/\\/g, '\\\\').replace(/'/g, "\\'")}', true );
+} );
+
+add_filter( 'blueworx_subscription_names_per_page', function ( $per_page ) {
+	return isset( $_GET['bw_per_page'] ) ? (int) $_GET['bw_per_page'] : $per_page;
+} );
+
+add_filter( 'blueworx_subscriptions_truncated', function ( $truncated ) {
+	return isset( $_GET['bw_truncated'] ) ? true : $truncated;
 } );
 
 add_filter( 'blueworx_subscriptions_customer_ids', function ( $ids, $user_id ) {
@@ -228,7 +249,7 @@ test.describe('The admin screen', () => {
   test('lists every subscription with client, product, price and renewal date', async ({
     page,
   }) => {
-    await expect(page.locator('tr[data-subscription]')).toHaveCount(5);
+    await expect(page.locator('tr[data-subscription]')).toHaveCount(6);
 
     const hosting = page.locator('tr[data-subscription="sub-aaaa-hosting"]');
     await expect(hosting).toContainText('Steve Hempstock');
@@ -241,6 +262,49 @@ test.describe('The admin screen', () => {
     await expect(page.locator('tr[data-subscription="sub-bbbb-hosting"]')).toContainText(
       'Other Person'
     );
+  });
+
+  // A yen has no pence: 5000 is 5,000 yen, not 50.00.
+  test('a price is written with its own decimals', async ({ page }) => {
+    await expect(page.locator('tr[data-subscription="sub-bbbb-yen"]')).toContainText('JPY 5,000');
+    await expect(page.locator('tr[data-subscription="sub-bbbb-yen"]')).not.toContainText('50.00');
+  });
+
+  // Every row is a field and PHP drops fields past max_input_vars, so the
+  // action and nonce come first and a page holds a limited number of rows.
+  test('the nonce and action come before every name field', async ({ page }) => {
+    const order = await page.evaluate(() => {
+      const form = document.querySelector('form.bw-page__body');
+      const all = [...form.querySelectorAll('input')].map((el) => el.name);
+      return {
+        action: all.indexOf('action'),
+        nonce: all.indexOf('_wpnonce'),
+        firstName: all.findIndex((n) => n.startsWith('names[')),
+      };
+    });
+    expect(order.action).toBeGreaterThanOrEqual(0);
+    expect(order.nonce).toBeGreaterThanOrEqual(0);
+    expect(order.action).toBeLessThan(order.firstName);
+    expect(order.nonce).toBeLessThan(order.firstName);
+  });
+
+  test('a long list is split into pages that can each be named and saved', async ({ page }) => {
+    await page.goto(`${SCREEN}&bw_per_page=2&paged=3`);
+    await expect(page.locator('tr[data-subscription]')).toHaveCount(2);
+    await expect(page.locator('.bw-pager')).toContainText('Page 3 of 3');
+    await expect(page.locator('.bw-pager a[rel="prev"]')).toBeVisible();
+    await expect(page.locator('.bw-pager a[rel="next"]')).toHaveCount(0);
+
+    await page.fill('input[name="names[sub-aaaa-hosting]"]', 'comsquash.club');
+    await page.click('button[type="submit"]');
+    await expect(page.locator('.bw-notice')).toContainText('Names saved');
+    expect((await fixture(page, 'name', '&id=sub-aaaa-hosting')).name).toBe('comsquash.club');
+  });
+
+  test('says so when the list is incomplete', async ({ page }) => {
+    await expect(page.locator('.bw-notice--warning')).toHaveCount(0);
+    await page.goto(`${SCREEN}&bw_truncated=1`);
+    await expect(page.locator('.bw-notice--warning')).toContainText('not complete');
   });
 
   test('a name can be set, kept, and changed', async ({ page }) => {
@@ -419,7 +483,7 @@ test.describe('The client dashboard', () => {
     await page.goto(cacheBust(labsView('plans')));
 
     const plans = page.locator('[data-panel="plans"]');
-    await expect(plans.locator('[data-subscription]')).toHaveCount(1);
+    await expect(plans.locator('[data-subscription]')).toHaveCount(2);
     await expect(
       plans.locator('[data-subscription="sub-bbbb-hosting"] .blueworx-subs__name')
     ).toHaveText('otherclub.example');

@@ -88,10 +88,14 @@ function blueworx_subscription_names_save() {
 		}
 	}
 
+	// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Checked above.
+	$paged = isset( $_POST['paged'] ) ? max( 1, absint( $_POST['paged'] ) ) : 1;
+
 	wp_safe_redirect(
 		add_query_arg(
 			array(
 				'page'  => BLUEWORX_SUBSCRIPTION_NAMES_SLUG,
+				'paged' => $paged,
 				'saved' => 1,
 			),
 			admin_url( 'options-general.php' )
@@ -126,6 +130,23 @@ function blueworx_subscription_status_tone( $status ) {
 }
 
 /**
+ * How many subscriptions are editable on one page of the screen.
+ *
+ * Every row is a form field, and PHP drops fields past max_input_vars (1,000
+ * by default), so a page must stay well under it or a save loses its nonce.
+ *
+ * @return int
+ */
+function blueworx_subscription_names_per_page() {
+	/**
+	 * Filters how many subscriptions the screen shows per page.
+	 *
+	 * @param int $per_page Default 50.
+	 */
+	return max( 1, min( 200, (int) apply_filters( 'blueworx_subscription_names_per_page', 50 ) ) );
+}
+
+/**
  * Renders the screen.
  *
  * @return void
@@ -150,6 +171,15 @@ function blueworx_subscription_names_render() {
 		}
 	);
 
+	$total     = count( $rows );
+	$per_page  = blueworx_subscription_names_per_page();
+	$pages     = max( 1, (int) ceil( $total / $per_page ) );
+	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks which page to show.
+	$paged     = isset( $_GET['paged'] ) ? min( $pages, max( 1, absint( $_GET['paged'] ) ) ) : 1;
+	$rows      = array_slice( $rows, ( $paged - 1 ) * $per_page, $per_page );
+	$truncated = blueworx_subscriptions_truncated();
+	$base      = add_query_arg( 'page', BLUEWORX_SUBSCRIPTION_NAMES_SLUG, admin_url( 'options-general.php' ) );
+
 	$names = blueworx_subscription_names();
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A flag that only shows a message.
 	$saved = isset( $_GET['saved'] ) && '1' === $_GET['saved'];
@@ -164,6 +194,10 @@ function blueworx_subscription_names_render() {
 			</div>
 		</header>
 		<form class="bw-page__body" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<?php /* First, so they survive PHP's max_input_vars cut-off however many names follow. */ ?>
+			<input type="hidden" name="action" value="<?php echo esc_attr( BLUEWORX_SUBSCRIPTION_NAMES_ACTION ); ?>" />
+			<?php wp_nonce_field( BLUEWORX_SUBSCRIPTION_NAMES_ACTION ); ?>
+			<input type="hidden" name="paged" value="<?php echo esc_attr( (string) $paged ); ?>" />
 			<div class="bw-panels">
 				<?php if ( $saved ) : ?>
 					<div class="bw-notice bw-notice--success" role="status">
@@ -179,6 +213,20 @@ function blueworx_subscription_names_render() {
 						<div class="bw-notice__body">
 							<p class="bw-notice__title"><?php echo esc_html__( 'Subscriptions could not be loaded', 'bluegroup-project-blueworx' ); ?></p>
 							<p class="bw-notice__text"><?php echo esc_html( $error->get_error_message() ); ?></p>
+						</div>
+					</div>
+				<?php endif; ?>
+				<?php if ( $truncated ) : ?>
+					<div class="bw-notice bw-notice--warning" role="status">
+						<i class="bw-icon bw-notice__icon" data-lucide="triangle-alert"></i>
+						<div class="bw-notice__body">
+							<p class="bw-notice__title"><?php echo esc_html__( 'This list is not complete', 'bluegroup-project-blueworx' ); ?></p>
+							<p class="bw-notice__text">
+								<?php
+								/* translators: %s: how many subscriptions were read. */
+								echo esc_html( sprintf( __( 'SureCart has more subscriptions than the %s read here. The oldest are missing.', 'bluegroup-project-blueworx' ), number_format_i18n( BLUEWORX_SUBSCRIPTIONS_MAX_PAGES * 100 ) ) );
+								?>
+							</p>
 						</div>
 					</div>
 				<?php endif; ?>
@@ -243,11 +291,36 @@ function blueworx_subscription_names_render() {
 							</table>
 						<?php endif; ?>
 					</div>
+					<?php if ( $pages > 1 ) : ?>
+						<div class="bw-card__foot">
+							<nav class="bw-pager" aria-label="<?php echo esc_attr__( 'Subscription pages', 'bluegroup-project-blueworx' ); ?>">
+								<span class="bw-pager__count">
+									<?php
+									/* translators: %s: number of subscriptions. */
+									echo esc_html( sprintf( _n( '%s subscription', '%s subscriptions', $total, 'bluegroup-project-blueworx' ), number_format_i18n( $total ) ) );
+									?>
+								</span>
+								<div class="bw-pager__btns">
+									<?php if ( $paged > 1 ) : ?>
+										<a class="bw-pager__btn" rel="prev" href="<?php echo esc_url( add_query_arg( 'paged', $paged - 1, $base ) ); ?>"><?php echo esc_html__( 'Previous', 'bluegroup-project-blueworx' ); ?></a>
+									<?php endif; ?>
+									<span class="bw-pager__of">
+										<?php
+										/* translators: 1: current page, 2: number of pages. */
+										echo esc_html( sprintf( __( 'Page %1$s of %2$s', 'bluegroup-project-blueworx' ), number_format_i18n( $paged ), number_format_i18n( $pages ) ) );
+										?>
+									</span>
+									<?php if ( $paged < $pages ) : ?>
+										<a class="bw-pager__btn" rel="next" href="<?php echo esc_url( add_query_arg( 'paged', $paged + 1, $base ) ); ?>"><?php echo esc_html__( 'Next', 'bluegroup-project-blueworx' ); ?></a>
+									<?php endif; ?>
+								</div>
+							</nav>
+							<p class="bw-card__note"><?php echo esc_html__( 'Save before you change page: names typed on this page are not kept otherwise.', 'bluegroup-project-blueworx' ); ?></p>
+						</div>
+					<?php endif; ?>
 				</section>
 			</div>
 			<?php if ( array() !== $rows ) : ?>
-				<input type="hidden" name="action" value="<?php echo esc_attr( BLUEWORX_SUBSCRIPTION_NAMES_ACTION ); ?>" />
-				<?php wp_nonce_field( BLUEWORX_SUBSCRIPTION_NAMES_ACTION ); ?>
 				<div class="bw-savebar">
 					<p class="bw-savebar__hint"><?php echo esc_html__( 'Leave a name empty to take it away. SureCart is not changed.', 'bluegroup-project-blueworx' ); ?></p>
 					<button type="submit" class="bw-btn bw-btn--primary"><?php echo esc_html__( 'Save names', 'bluegroup-project-blueworx' ); ?></button>
