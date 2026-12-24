@@ -225,11 +225,12 @@ function blueworx_subscriptions_surecart_request( $customer_ids ) {
 		$found = array_merge( $found, $answer['rows'] );
 
 		if ( array() === $answer['rows'] || count( $found ) >= $answer['total'] ) {
-			break;
+			return $found;
 		}
 	}
 
-	return $found;
+	// Never show a list with some quietly missing: say it could not all be read.
+	return new WP_Error( 'blueworx_subscriptions_too_many', __( 'There are too many subscriptions to show here.', 'bluegroup-project-blueworx' ) );
 }
 
 /**
@@ -330,8 +331,9 @@ function blueworx_subscriptions_fetch( $customer_ids = null ) {
  * @return array|WP_Error array( 'rows' => rows, 'total' => int ), or an error.
  */
 function blueworx_subscriptions_fetch_page( $page, $per_page ) {
-	$page     = max( 1, (int) $page );
-	$per_page = max( 1, (int) $per_page );
+	$page = max( 1, (int) $page );
+	// SureCart gives at most 100 a page; asking for more would skip rows between pages.
+	$per_page = max( 1, min( 100, (int) $per_page ) );
 
 	/** This filter is documented in blueworx_subscriptions_fetch(). */
 	$raw = apply_filters( 'blueworx_subscriptions_raw', null, null );

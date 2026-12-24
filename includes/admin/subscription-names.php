@@ -141,9 +141,9 @@ function blueworx_subscription_names_per_page() {
 	/**
 	 * Filters how many subscriptions the screen shows per page.
 	 *
-	 * @param int $per_page Default 50.
+	 * @param int $per_page Default 50. At most 100, the most SureCart gives in one page.
 	 */
-	return max( 1, min( 200, (int) apply_filters( 'blueworx_subscription_names_per_page', 50 ) ) );
+	return max( 1, min( 100, (int) apply_filters( 'blueworx_subscription_names_per_page', 50 ) ) );
 }
 
 /**
