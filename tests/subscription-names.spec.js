@@ -127,10 +127,6 @@ add_filter( 'blueworx_subscription_names_per_page', function ( $per_page ) {
 	return isset( $_GET['bw_per_page'] ) ? (int) $_GET['bw_per_page'] : $per_page;
 } );
 
-add_filter( 'blueworx_subscriptions_truncated', function ( $truncated ) {
-	return isset( $_GET['bw_truncated'] ) ? true : $truncated;
-} );
-
 add_filter( 'blueworx_subscriptions_customer_ids', function ( $ids, $user_id ) {
 	$customer = get_user_meta( $user_id, 'bw_test_customer', true );
 	return $customer ? array( $customer ) : array();
@@ -299,12 +295,6 @@ test.describe('The admin screen', () => {
     await page.click('button[type="submit"]');
     await expect(page.locator('.bw-notice')).toContainText('Names saved');
     expect((await fixture(page, 'name', '&id=sub-aaaa-hosting')).name).toBe('comsquash.club');
-  });
-
-  test('says so when the list is incomplete', async ({ page }) => {
-    await expect(page.locator('.bw-notice--warning')).toHaveCount(0);
-    await page.goto(`${SCREEN}&bw_truncated=1`);
-    await expect(page.locator('.bw-notice--warning')).toContainText('not complete');
   });
 
   test('a name can be set, kept, and changed', async ({ page }) => {

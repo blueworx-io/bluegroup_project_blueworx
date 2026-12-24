@@ -158,27 +158,15 @@ function blueworx_subscription_names_render() {
 		wp_die( esc_html__( 'You do not have permission to change subscription names.', 'bluegroup-project-blueworx' ), '', array( 'response' => 403 ) );
 	}
 
-	$rows = blueworx_subscriptions_fetch( null );
-	$error = is_wp_error( $rows ) ? $rows : null;
-	$rows  = is_wp_error( $rows ) ? array() : $rows;
-
-	usort(
-		$rows,
-		static function ( $a, $b ) {
-			$by_client = strcasecmp( $a['customer_name'] . $a['customer_email'], $b['customer_name'] . $b['customer_email'] );
-
-			return 0 !== $by_client ? $by_client : $a['renews'] <=> $b['renews'];
-		}
-	);
-
-	$total     = count( $rows );
-	$per_page  = blueworx_subscription_names_per_page();
-	$pages     = max( 1, (int) ceil( $total / $per_page ) );
+	$per_page = blueworx_subscription_names_per_page();
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks which page to show.
-	$paged     = isset( $_GET['paged'] ) ? min( $pages, max( 1, absint( $_GET['paged'] ) ) ) : 1;
-	$rows      = array_slice( $rows, ( $paged - 1 ) * $per_page, $per_page );
-	$truncated = blueworx_subscriptions_truncated();
-	$base      = add_query_arg( 'page', BLUEWORX_SUBSCRIPTION_NAMES_SLUG, admin_url( 'options-general.php' ) );
+	$paged  = isset( $_GET['paged'] ) ? max( 1, absint( $_GET['paged'] ) ) : 1;
+	$answer = blueworx_subscriptions_fetch_page( $paged, $per_page );
+	$error  = is_wp_error( $answer ) ? $answer : null;
+	$rows   = $error ? array() : $answer['rows'];
+	$total  = $error ? 0 : $answer['total'];
+	$pages  = max( 1, (int) ceil( $total / $per_page ) );
+	$base   = add_query_arg( 'page', BLUEWORX_SUBSCRIPTION_NAMES_SLUG, admin_url( 'options-general.php' ) );
 
 	$names = blueworx_subscription_names();
 	// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- A flag that only shows a message.
@@ -213,20 +201,6 @@ function blueworx_subscription_names_render() {
 						<div class="bw-notice__body">
 							<p class="bw-notice__title"><?php echo esc_html__( 'Subscriptions could not be loaded', 'bluegroup-project-blueworx' ); ?></p>
 							<p class="bw-notice__text"><?php echo esc_html( $error->get_error_message() ); ?></p>
-						</div>
-					</div>
-				<?php endif; ?>
-				<?php if ( $truncated ) : ?>
-					<div class="bw-notice bw-notice--warning" role="status">
-						<i class="bw-icon bw-notice__icon" data-lucide="triangle-alert"></i>
-						<div class="bw-notice__body">
-							<p class="bw-notice__title"><?php echo esc_html__( 'This list is not complete', 'bluegroup-project-blueworx' ); ?></p>
-							<p class="bw-notice__text">
-								<?php
-								/* translators: %s: how many subscriptions were read. */
-								echo esc_html( sprintf( __( 'SureCart has more subscriptions than the %s read here. The oldest are missing.', 'bluegroup-project-blueworx' ), number_format_i18n( BLUEWORX_SUBSCRIPTIONS_MAX_PAGES * 100 ) ) );
-								?>
-							</p>
 						</div>
 					</div>
 				<?php endif; ?>

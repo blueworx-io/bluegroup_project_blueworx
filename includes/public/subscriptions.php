@@ -154,94 +154,79 @@ function blueworx_subscription_to_array( $value ) {
 }
 
 /**
- * The most pages of subscriptions read from SureCart in one go, at 100 a page.
- */
-const BLUEWORX_SUBSCRIPTIONS_MAX_PAGES = 100;
-
-/**
- * Whether the last read from SureCart stopped before the end of the list.
- *
- * @param bool|null $set Pass true or false to record it; null to just ask.
- * @return bool
- */
-function blueworx_subscriptions_truncated( $set = null ) {
-	static $truncated = false;
-
-	if ( null !== $set ) {
-		$truncated = (bool) $set;
-	}
-
-	/**
-	 * Lets a test or another source say the list is incomplete.
-	 *
-	 * @param bool $truncated Whether the list stops short of SureCart's total.
-	 */
-	return (bool) apply_filters( 'blueworx_subscriptions_truncated', $truncated );
-}
-
-/**
- * Reads subscriptions from SureCart's API, every page up to a limit.
- *
- * When SureCart has more than the limit, blueworx_subscriptions_truncated()
- * says so, so a screen can warn instead of presenting a short list as whole.
+ * Asks SureCart for one page of subscriptions.
  *
  * @param string[]|null $customer_ids Only these customers' subscriptions; null for everybody's.
- * @return array|WP_Error Raw rows, or an error when SureCart cannot be asked.
+ * @param int           $page         Page number, from 1.
+ * @param int           $per_page     Rows per page, up to 100.
+ * @return array|WP_Error array( 'rows' => raw rows, 'total' => everything SureCart holds ), or an error.
  */
-function blueworx_subscriptions_surecart_request( $customer_ids ) {
-	if ( ! class_exists( '\SureCart' ) || ! method_exists( '\SureCart', 'request' ) ) {
+function blueworx_subscriptions_surecart_page( $customer_ids, $page, $per_page ) {
+	if ( ! class_exists( 'SureCart' ) || ! method_exists( 'SureCart', 'request' ) ) {
 		return new WP_Error( 'blueworx_no_surecart', __( 'SureCart is not active on this site.', 'bluegroup-project-blueworx' ) );
 	}
 
-	$found = array();
+	$query = array(
+		'expand' => array( 'customer', 'price', 'price.product' ),
+		'limit'  => max( 1, min( 100, (int) $per_page ) ),
+		'page'   => max( 1, (int) $page ),
+	);
 
-	blueworx_subscriptions_truncated( false );
+	if ( null !== $customer_ids ) {
+		$query['customer_ids'] = array_values( $customer_ids );
+	}
 
 	try {
-		for ( $page = 1; $page <= BLUEWORX_SUBSCRIPTIONS_MAX_PAGES; $page++ ) {
-			$query = array(
-				'expand' => array( 'customer', 'price', 'price.product' ),
-				'limit'  => 100,
-				'page'   => $page,
-			);
-
-			if ( null !== $customer_ids ) {
-				$query['customer_ids'] = array_values( $customer_ids );
-			}
-
-			$answer = \SureCart::request(
-				'subscriptions',
-				array(
-					'method' => 'GET',
-					'query'  => $query,
-				)
-			);
-
-			if ( is_wp_error( $answer ) ) {
-				return $answer;
-			}
-
-			$answer = blueworx_subscription_to_array( $answer );
-			$data   = isset( $answer['data'] ) && is_array( $answer['data'] ) ? $answer['data'] : array();
-
-			foreach ( $data as $row ) {
-				if ( is_array( $row ) ) {
-					$found[] = $row;
-				}
-			}
-
-			$total = isset( $answer['pagination']['count'] ) ? (int) $answer['pagination']['count'] : count( $found );
-
-			if ( array() === $data || count( $found ) >= $total ) {
-				break;
-			}
-
-			if ( BLUEWORX_SUBSCRIPTIONS_MAX_PAGES === $page ) {
-				blueworx_subscriptions_truncated( true );
-			}
-		}
-	} catch ( \Throwable $e ) {
+		$answer = SureCart::request(
+			'subscriptions',
+			array(
+				'method' => 'GET',
+				'query'  => $query,
+			)
+		);
+	} catch ( Throwable $e ) {
 		return new WP_Error( 'blueworx_surecart_failed', __( 'SureCart could not be reached.', 'bluegroup-project-blueworx' ) );
+	}
+
+	if ( is_wp_error( $answer ) ) {
+		return $answer;
+	}
+
+	$answer = blueworx_subscription_to_array( $answer );
+	$data   = isset( $answer['data'] ) && is_array( $answer['data'] ) ? $answer['data'] : array();
+	$rows   = array_values( array_filter( $data, 'is_array' ) );
+
+	return array(
+		'rows'  => $rows,
+		'total' => isset( $answer['pagination']['count'] ) ? (int) $answer['pagination']['count'] : count( $rows ),
+	);
+}
+
+/**
+ * Reads one customer's subscriptions from SureCart, every page.
+ *
+ * Only for lists scoped to particular customers, which are short. The admin
+ * screen, which is everybody's, reads a page at a time instead
+ * (blueworx_subscriptions_fetch_page()).
+ *
+ * @param string[]|null $customer_ids Only these customers' subscriptions.
+ * @return array|WP_Error Raw rows, or an error when SureCart cannot be asked.
+ */
+function blueworx_subscriptions_surecart_request( $customer_ids ) {
+	$found = array();
+
+	for ( $page = 1; $page <= 20; $page++ ) {
+		$answer = blueworx_subscriptions_surecart_page( $customer_ids, $page, 100 );
+
+		if ( is_wp_error( $answer ) ) {
+			return $answer;
+		}
+
+		$found = array_merge( $found, $answer['rows'] );
+
+		if ( array() === $answer['rows'] || count( $found ) >= $answer['total'] ) {
+			break;
+		}
 	}
 
 	return $found;
@@ -330,6 +315,61 @@ function blueworx_subscriptions_fetch( $customer_ids = null ) {
 	}
 
 	return $rows;
+}
+
+/**
+ * One page of every subscription, for the admin screen.
+ *
+ * Asks SureCart for just that page, so a store of any size opens the screen
+ * quickly and every subscription can be reached. A source answering
+ * `blueworx_subscriptions_raw` gives the whole list, which is sorted by client
+ * and cut into pages here.
+ *
+ * @param int $page     Page number, from 1.
+ * @param int $per_page Rows per page.
+ * @return array|WP_Error array( 'rows' => rows, 'total' => int ), or an error.
+ */
+function blueworx_subscriptions_fetch_page( $page, $per_page ) {
+	$page     = max( 1, (int) $page );
+	$per_page = max( 1, (int) $per_page );
+
+	/** This filter is documented in blueworx_subscriptions_fetch(). */
+	$raw = apply_filters( 'blueworx_subscriptions_raw', null, null );
+
+	if ( null === $raw ) {
+		$answer = blueworx_subscriptions_surecart_page( null, $page, $per_page );
+
+		if ( is_wp_error( $answer ) ) {
+			return $answer;
+		}
+
+		$rows = array_values( array_filter( array_map( 'blueworx_subscription_row', $answer['rows'] ) ) );
+
+		return array(
+			'rows'  => $rows,
+			'total' => $answer['total'],
+		);
+	}
+
+	if ( is_wp_error( $raw ) ) {
+		return $raw;
+	}
+
+	$rows = array_values( array_filter( array_map( 'blueworx_subscription_row', (array) $raw ) ) );
+
+	usort(
+		$rows,
+		static function ( $a, $b ) {
+			$by_client = strcasecmp( $a['customer_name'] . $a['customer_email'], $b['customer_name'] . $b['customer_email'] );
+
+			return 0 !== $by_client ? $by_client : $a['renews'] <=> $b['renews'];
+		}
+	);
+
+	return array(
+		'rows'  => array_slice( $rows, ( $page - 1 ) * $per_page, $per_page ),
+		'total' => count( $rows ),
+	);
 }
 
 /**
