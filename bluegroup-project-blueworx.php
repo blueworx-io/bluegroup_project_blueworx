@@ -3,7 +3,7 @@
  * Plugin Name:       BlueWorx | Marketing Site
  * Plugin URI:        https://blueworx.io/
  * Description:       The BlueWorx public marketing site, rendered by the plugin itself so it is identical wherever it is hosted. Self-contained: no theme and no dependency on other plugins.
- * Version:           1.23.1
+ * Version:           1.24.0
  * Requires at least: 5.0
  * Requires PHP:      8.0
  * Author:            BlueWorx
@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 if ( ! defined( 'BLUEWORX_SITE_VERSION' ) ) {
-	define( 'BLUEWORX_SITE_VERSION', '1.23.1' );
+	define( 'BLUEWORX_SITE_VERSION', '1.24.0' );
 }
 
 if ( ! defined( 'BLUEWORX_SITE_PATH' ) ) {
@@ -63,6 +63,7 @@ require_once BLUEWORX_SITE_PATH . 'includes/public/bootstrap.php';
 // for a public request.
 if ( is_admin() ) {
 	require_once BLUEWORX_SITE_PATH . 'includes/admin/settings.php';
+	require_once BLUEWORX_SITE_PATH . 'includes/admin/subscription-names.php';
 }
 
 /**

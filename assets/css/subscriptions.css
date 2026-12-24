@@ -1,0 +1,63 @@
+/*
+ * The client's subscription list on the Labs customer dashboard.
+ *
+ * Every rule is scoped to .blueworx-subs: the dashboard is Labs', not ours, and
+ * this file must not reach past its own wrapper. Type and colour come from the
+ * dashboard around it.
+ */
+
+.blueworx-subs {
+  margin: 0 0 24px;
+}
+
+.blueworx-subs__title {
+  margin: 0 0 12px;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.blueworx-subs__list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.blueworx-subs__item {
+  padding: 16px 20px;
+  border: 1px solid rgba(10, 12, 41, 0.1);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.blueworx-subs__item p {
+  margin: 0;
+}
+
+.blueworx-subs__name {
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.blueworx-subs__product {
+  color: #4b5563;
+}
+
+.blueworx-subs__name + .blueworx-subs__product {
+  font-size: 14px;
+}
+
+.blueworx-subs__item:not(:has(.blueworx-subs__name)) .blueworx-subs__product {
+  font-size: 16px;
+  font-weight: 600;
+  color: inherit;
+}
+
+.blueworx-subs__price,
+.blueworx-subs__renews {
+  margin-top: 4px;
+  font-size: 14px;
+  color: #4b5563;
+}

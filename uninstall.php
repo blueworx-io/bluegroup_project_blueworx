@@ -35,6 +35,7 @@ if ( $blueworx_admin_role ) {
 	$blueworx_admin_role->remove_cap( 'blueworx_view_sales' );
 }
 
+delete_option( 'blueworx_subscription_names' );
 delete_option( 'blueworx_roles_version' );
 delete_option( 'blueworx_public_prior_front' );
 delete_option( 'blueworx_public_page_ids' );
