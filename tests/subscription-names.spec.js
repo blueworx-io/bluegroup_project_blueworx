@@ -85,6 +85,8 @@ const ROWS = [
   {
     id: 'sub-bbbb-hosting',
     status: 'active',
+    quantity: 3,
+    cancel_at_period_end: true,
     customer: { id: 'cus_B', name: 'Other Person', email: 'other@example.invalid' },
     price: {
       amount: 12000,
@@ -98,6 +100,8 @@ const ROWS = [
   {
     id: 'sub-bbbb-yen',
     status: 'active',
+    live_mode: false,
+    ad_hoc_amount: 7000,
     customer: { id: 'cus_B', name: 'Other Person', email: 'other@example.invalid' },
     price: {
       amount: 5000,
@@ -262,8 +266,24 @@ test.describe('The admin screen', () => {
 
   // A yen has no pence: 5000 is 5,000 yen, not 50.00.
   test('a price is written with its own decimals', async ({ page }) => {
-    await expect(page.locator('tr[data-subscription="sub-bbbb-yen"]')).toContainText('JPY 5,000');
+    await expect(page.locator('tr[data-subscription="sub-bbbb-yen"]')).toContainText('JPY 7,000');
     await expect(page.locator('tr[data-subscription="sub-bbbb-yen"]')).not.toContainText('50.00');
+  });
+
+  // 3 at £120 is £360; a plan set to cancel ends rather than renews.
+  test('a price counts how many there are, and a cancelling plan says when it ends', async ({ page }) => {
+    const row = page.locator('tr[data-subscription="sub-bbbb-hosting"]');
+    await expect(row).toContainText('£360.00');
+    await expect(row).toContainText('Ends June 1, 2027');
+  });
+
+  test('a test purchase is marked as one, and a chosen amount is used', async ({ page }) => {
+    const row = page.locator('tr[data-subscription="sub-bbbb-yen"]');
+    await expect(row.locator('.bw-badge', { hasText: 'Test' })).toHaveCount(1);
+    await expect(row).toContainText('JPY 7,000');
+    await expect(
+      page.locator('tr[data-subscription="sub-bbbb-hosting"] .bw-badge', { hasText: 'Test' })
+    ).toHaveCount(0);
   });
 
   // Every row is a field and PHP drops fields past max_input_vars, so the
@@ -477,6 +497,14 @@ test.describe('The client dashboard', () => {
     await expect(
       plans.locator('[data-subscription="sub-bbbb-hosting"] .blueworx-subs__name')
     ).toHaveText('otherclub.example');
+
+    // Their cancelling plan ends, and their test purchase is marked.
+    await expect(
+      plans.locator('[data-subscription="sub-bbbb-hosting"] .blueworx-subs__renews')
+    ).toContainText('Ends June 1, 2027');
+    await expect(
+      plans.locator('[data-subscription="sub-bbbb-yen"] .blueworx-subs__test')
+    ).toHaveText('Test');
 
     const html = await page.content();
     for (const secret of ['comsquash.club', 'Steve Hempstock', 'sub-aaaa', 'Email: steve']) {

@@ -162,28 +162,27 @@ function blueworx_subscription_to_array( $value ) {
  * @return array|WP_Error array( 'rows' => raw rows, 'total' => everything SureCart holds ), or an error.
  */
 function blueworx_subscriptions_surecart_page( $customer_ids, $page, $per_page ) {
-	if ( ! class_exists( 'SureCart' ) || ! method_exists( 'SureCart', 'request' ) ) {
+	// SureCart's own model, as the other BlueWorx plugins read subscriptions.
+	// (SureCart::request can be a facade alias, which method_exists() misses.)
+	if ( ! class_exists( '\SureCart\Models\Subscription' ) ) {
 		return new WP_Error( 'blueworx_no_surecart', __( 'SureCart is not active on this site.', 'bluegroup-project-blueworx' ) );
 	}
 
-	$query = array(
-		'expand' => array( 'customer', 'price', 'price.product' ),
-		'limit'  => max( 1, min( 100, (int) $per_page ) ),
-		'page'   => max( 1, (int) $page ),
-	);
+	$query = array();
 
 	if ( null !== $customer_ids ) {
 		$query['customer_ids'] = array_values( $customer_ids );
 	}
 
 	try {
-		$answer = SureCart::request(
-			'subscriptions',
-			array(
-				'method' => 'GET',
-				'query'  => $query,
-			)
-		);
+		$answer = \SureCart\Models\Subscription::where( $query )
+			->with( array( 'customer', 'price', 'price.product' ) )
+			->paginate(
+				array(
+					'per_page' => max( 1, min( 100, (int) $per_page ) ),
+					'page'     => max( 1, (int) $page ),
+				)
+			);
 	} catch ( Throwable $e ) {
 		return new WP_Error( 'blueworx_surecart_failed', __( 'SureCart could not be reached.', 'bluegroup-project-blueworx' ) );
 	}
@@ -254,6 +253,13 @@ function blueworx_subscription_row( $raw ) {
 
 	$customer_id = isset( $customer['id'] ) ? (string) $customer['id'] : ( isset( $raw['customer'] ) && is_string( $raw['customer'] ) ? $raw['customer'] : '' );
 
+	// What the client actually pays each time: a pay-what-you-want amount if
+	// they chose one, times how many they have (3 mailboxes at £5 is £15).
+	$unit     = isset( $raw['ad_hoc_amount'] ) && is_numeric( $raw['ad_hoc_amount'] ) && (int) $raw['ad_hoc_amount'] > 0
+		? (int) $raw['ad_hoc_amount']
+		: ( isset( $price['amount'] ) ? (int) $price['amount'] : 0 );
+	$quantity = isset( $raw['quantity'] ) && is_numeric( $raw['quantity'] ) ? max( 1, (int) $raw['quantity'] ) : 1;
+
 	return array(
 		'id'             => $id,
 		'status'         => isset( $raw['status'] ) ? (string) $raw['status'] : '',
@@ -261,7 +267,12 @@ function blueworx_subscription_row( $raw ) {
 		'customer_name'  => isset( $customer['name'] ) ? trim( (string) $customer['name'] ) : '',
 		'customer_email' => isset( $customer['email'] ) ? (string) $customer['email'] : '',
 		'product'        => isset( $product['name'] ) ? (string) $product['name'] : '',
-		'amount'         => isset( $price['amount'] ) ? (int) $price['amount'] : 0,
+		'amount'         => $unit * $quantity,
+		'quantity'       => $quantity,
+		// A test purchase is shown, but always marked as one.
+		'test'           => isset( $raw['live_mode'] ) && false === (bool) $raw['live_mode'],
+		// Set to cancel: it ends at the period's end rather than renewing.
+		'ends'           => ! empty( $raw['cancel_at_period_end'] ),
 		'currency'       => isset( $price['currency'] ) ? strtoupper( (string) $price['currency'] ) : '',
 		'interval'       => isset( $price['recurring_interval'] ) ? (string) $price['recurring_interval'] : '',
 		'interval_count' => isset( $price['recurring_interval_count'] ) ? max( 1, (int) $price['recurring_interval_count'] ) : 1,
@@ -573,13 +584,23 @@ function blueworx_subscriptions_panel_html( $rows ) {
 					<?php if ( '' !== $name ) : ?>
 						<p class="blueworx-subs__name"><?php echo esc_html( $name ); ?></p>
 					<?php endif; ?>
-					<p class="blueworx-subs__product"><?php echo esc_html( $row['product'] ); ?></p>
+					<p class="blueworx-subs__product">
+						<?php echo esc_html( $row['product'] ); ?>
+						<?php if ( ! empty( $row['test'] ) ) : ?>
+							<span class="blueworx-subs__test"><?php echo esc_html__( 'Test', 'bluegroup-project-blueworx' ); ?></span>
+						<?php endif; ?>
+					</p>
 					<p class="blueworx-subs__price"><?php echo esc_html( blueworx_subscription_price_line( $row ) ); ?></p>
 					<?php if ( '' !== $renewal ) : ?>
 						<p class="blueworx-subs__renews">
 							<?php
-							/* translators: %s: the date the subscription next renews. */
-							echo esc_html( sprintf( __( 'Renews %s', 'bluegroup-project-blueworx' ), $renewal ) );
+							if ( ! empty( $row['ends'] ) ) {
+								/* translators: %s: the date a subscription set to cancel ends. */
+								echo esc_html( sprintf( __( 'Ends %s', 'bluegroup-project-blueworx' ), $renewal ) );
+							} else {
+								/* translators: %s: the date the subscription next renews. */
+								echo esc_html( sprintf( __( 'Renews %s', 'bluegroup-project-blueworx' ), $renewal ) );
+							}
 							?>
 						</p>
 					<?php endif; ?>

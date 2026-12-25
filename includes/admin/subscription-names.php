@@ -244,9 +244,25 @@ function blueworx_subscription_names_render() {
 													<span class="bw-table__sub"><?php echo esc_html( $row['customer_email'] ); ?></span>
 												<?php endif; ?>
 											</td>
-											<td><?php echo esc_html( $row['product'] ); ?></td>
+											<td>
+												<?php echo esc_html( $row['product'] ); ?>
+												<?php if ( ! empty( $row['test'] ) ) : ?>
+													<span class="bw-badge bw-badge--neutral"><?php echo esc_html__( 'Test', 'bluegroup-project-blueworx' ); ?></span>
+												<?php endif; ?>
+											</td>
 											<td class="bw-table__num"><?php echo esc_html( blueworx_subscription_price_line( $row ) ); ?></td>
-											<td><?php echo esc_html( '' !== $renewal ? $renewal : '—' ); ?></td>
+											<td>
+												<?php
+												if ( '' === $renewal ) {
+													echo esc_html( '—' );
+												} elseif ( ! empty( $row['ends'] ) ) {
+													/* translators: %s: the date a subscription set to cancel ends. */
+													echo esc_html( sprintf( __( 'Ends %s', 'bluegroup-project-blueworx' ), $renewal ) );
+												} else {
+													echo esc_html( $renewal );
+												}
+												?>
+											</td>
 											<td>
 												<span class="bw-badge bw-badge--<?php echo esc_attr( blueworx_subscription_status_tone( $row['status'] ) ); ?>"><?php echo esc_html( blueworx_subscription_status_label( $row['status'] ) ); ?></span>
 											</td>

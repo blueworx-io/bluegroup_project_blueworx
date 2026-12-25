@@ -24,6 +24,9 @@ headlessly from Netlify.
   client's own live subscriptions: its name, product, price and renewal date.
   A subscription with no name shows the product only. A client never sees
   anybody else's.
+- **Prices are what the client pays.** Three mailboxes at £5 show £15, and a
+  pay-what-you-want plan shows the amount chosen. A plan set to cancel says
+  when it ends rather than when it renews, and a test purchase is marked Test.
 - **A filter for other tools on this site.** `apply_filters(
   'blueworx_subscription_name', '', $surecart_subscription_id )` returns the
   saved name, or '' when there is none. Forge uses it.
