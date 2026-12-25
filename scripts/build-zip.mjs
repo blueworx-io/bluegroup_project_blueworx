@@ -16,7 +16,7 @@ const DIST = 'dist';
 const STAGE = join(DIST, SLUG);
 
 // Runtime files/dirs that ship inside the plugin folder.
-const REQUIRED = ['bluegroup-project-blueworx.php', 'uninstall.php', 'readme.txt', 'includes', 'assets', 'templates'];
+const REQUIRED = ['bluegroup-project-blueworx.php', 'uninstall.php', 'readme.txt', 'includes', 'assets', 'templates', 'plugin-update-checker'];
 const OPTIONAL = ['languages'];
 
 // bsdtar: on Windows the System32 tar.exe is bsdtar; GNU tar in Git Bash cannot

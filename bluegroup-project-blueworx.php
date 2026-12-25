@@ -3,7 +3,7 @@
  * Plugin Name:       BlueWorx | Marketing Site
  * Plugin URI:        https://blueworx.io/
  * Description:       The BlueWorx public marketing site, rendered by the plugin itself so it is identical wherever it is hosted. Self-contained: no theme and no dependency on other plugins.
- * Version:           1.24.0
+ * Version:           1.24.1
  * Requires at least: 5.0
  * Requires PHP:      8.0
  * Author:            BlueWorx
@@ -22,7 +22,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 if ( ! defined( 'BLUEWORX_SITE_VERSION' ) ) {
-	define( 'BLUEWORX_SITE_VERSION', '1.24.0' );
+	define( 'BLUEWORX_SITE_VERSION', '1.24.1' );
 }
 
 if ( ! defined( 'BLUEWORX_SITE_PATH' ) ) {
@@ -32,6 +32,34 @@ if ( ! defined( 'BLUEWORX_SITE_PATH' ) ) {
 if ( ! defined( 'BLUEWORX_SITE_URL' ) ) {
 	define( 'BLUEWORX_SITE_URL', plugin_dir_url( __FILE__ ) );
 }
+
+require_once plugin_dir_path( __FILE__ ) . 'plugin-update-checker/plugin-update-checker.php';
+
+use YahnisElsts\PluginUpdateChecker\v5\PucFactory;
+
+/*
+ * The site is offered each new release of this repository on its Plugins
+ * screen, so a release no longer has to be uploaded by hand. Someone still
+ * presses Update: nothing installs itself.
+ *
+ * The third argument must equal the plugin's folder name and the release
+ * workflow's slug, or WordPress installs the update as a second copy.
+ */
+$blueworx_site_update_checker = PucFactory::buildUpdateChecker(
+	'https://github.com/blueworx-io/bluegroup_project_blueworx/',
+	__FILE__,
+	'bluegroup-project-blueworx'
+);
+
+/*
+ * Install the zip attached to the Release, never GitHub's source tarball,
+ * whose folder name is wrong and which carries every dev file.
+ */
+$blueworx_site_update_api = $blueworx_site_update_checker->getVcsApi();
+$blueworx_site_update_api->enableReleaseAssets(
+	'/^bluegroup-project-blueworx-\d+\.\d+\.\d+\.zip$/',
+	$blueworx_site_update_api::REQUIRE_RELEASE_ASSETS
+);
 
 /**
  * Returns a cache-busting version string for a bundled asset.

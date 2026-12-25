@@ -10,6 +10,12 @@ headless app**. That history is preserved in git. Since 1.1.0 the repository
 before 1.1.2) — the same marketing site, rendered by WordPress instead of served
 headlessly from Netlify.
 
+## [1.24.1] - 2026-12-25
+
+### Added
+
+- The site now offers each new version of this plugin on its Plugins screen, so updates no longer need uploading by hand.
+
 ## [1.24.0] - 2026-12-24
 
 ### Added
