@@ -156,33 +156,66 @@ function blueworx_subscription_to_array( $value ) {
 /**
  * Asks SureCart for one page of subscriptions.
  *
+ * Everybody's (the admin screen) goes through SureCart's own REST route, run
+ * inside WordPress as the signed-in administrator: the same answer SureCart's
+ * screens get, with its total. One client's goes through SureCart's
+ * Subscription model, as the theme reads a client's subscriptions.
+ *
  * @param string[]|null $customer_ids Only these customers' subscriptions; null for everybody's.
  * @param int           $page         Page number, from 1.
  * @param int           $per_page     Rows per page, up to 100.
  * @return array|WP_Error array( 'rows' => raw rows, 'total' => everything SureCart holds ), or an error.
  */
 function blueworx_subscriptions_surecart_page( $customer_ids, $page, $per_page ) {
-	// SureCart's own model, as the other BlueWorx plugins read subscriptions.
-	// (SureCart::request can be a facade alias, which method_exists() misses.)
+	$page     = max( 1, (int) $page );
+	$per_page = max( 1, min( 100, (int) $per_page ) );
+	$expand   = array( 'customer', 'price', 'price.product' );
+
+	if ( null === $customer_ids ) {
+		if ( ! function_exists( 'rest_do_request' ) || ! class_exists( 'WP_REST_Request' ) ) {
+			return new WP_Error( 'blueworx_no_surecart', __( 'SureCart is not active on this site.', 'bluegroup-project-blueworx' ) );
+		}
+
+		$request = new WP_REST_Request( 'GET', '/surecart/v1/subscriptions' );
+		$request->set_query_params(
+			array(
+				'per_page' => $per_page,
+				'page'     => $page,
+				'expand'   => $expand,
+			)
+		);
+
+		$response = rest_do_request( $request );
+
+		if ( $response->is_error() ) {
+			$error = $response->as_error();
+
+			return 'rest_no_route' === $error->get_error_code()
+				? new WP_Error( 'blueworx_no_surecart', __( 'SureCart is not active on this site.', 'bluegroup-project-blueworx' ) )
+				: new WP_Error( 'blueworx_surecart_failed', __( 'SureCart could not be reached.', 'bluegroup-project-blueworx' ) );
+		}
+
+		$rows    = array_values( array_filter( array_map( 'blueworx_subscription_to_array', (array) $response->get_data() ) ) );
+		$headers = $response->get_headers();
+
+		return array(
+			'rows'  => $rows,
+			'total' => isset( $headers['X-WP-Total'] ) ? (int) $headers['X-WP-Total'] : count( $rows ),
+		);
+	}
+
 	if ( ! class_exists( '\SureCart\Models\Subscription' ) ) {
 		return new WP_Error( 'blueworx_no_surecart', __( 'SureCart is not active on this site.', 'bluegroup-project-blueworx' ) );
 	}
 
-	$query = array();
-
-	if ( null !== $customer_ids ) {
-		$query['customer_ids'] = array_values( $customer_ids );
-	}
-
 	try {
-		$answer = \SureCart\Models\Subscription::where( $query )
-			->with( array( 'customer', 'price', 'price.product' ) )
-			->paginate(
-				array(
-					'per_page' => max( 1, min( 100, (int) $per_page ) ),
-					'page'     => max( 1, (int) $page ),
-				)
-			);
+		$answer = \SureCart\Models\Subscription::where(
+			array(
+				'customer_ids' => array_values( $customer_ids ),
+				'limit'        => $per_page,
+				'page'         => $page,
+			)
+		)->with( $expand )->get();
 	} catch ( Throwable $e ) {
 		return new WP_Error( 'blueworx_surecart_failed', __( 'SureCart could not be reached.', 'bluegroup-project-blueworx' ) );
 	}
@@ -191,13 +224,12 @@ function blueworx_subscriptions_surecart_page( $customer_ids, $page, $per_page )
 		return $answer;
 	}
 
-	$answer = blueworx_subscription_to_array( $answer );
-	$data   = isset( $answer['data'] ) && is_array( $answer['data'] ) ? $answer['data'] : array();
-	$rows   = array_values( array_filter( $data, 'is_array' ) );
+	$rows = array_values( array_filter( array_map( 'blueworx_subscription_to_array', (array) $answer ) ) );
 
+	// The model gives no total: a short page is the last one.
 	return array(
 		'rows'  => $rows,
-		'total' => isset( $answer['pagination']['count'] ) ? (int) $answer['pagination']['count'] : count( $rows ),
+		'total' => count( $rows ) < $per_page ? ( $page - 1 ) * $per_page + count( $rows ) : PHP_INT_MAX,
 	);
 }
 
@@ -230,6 +262,23 @@ function blueworx_subscriptions_surecart_request( $customer_ids ) {
 
 	// Never show a list with some quietly missing: say it could not all be read.
 	return new WP_Error( 'blueworx_subscriptions_too_many', __( 'There are too many subscriptions to show here.', 'bluegroup-project-blueworx' ) );
+}
+
+/**
+ * A SureCart time as a Unix timestamp: its API gives seconds, but a model may
+ * give a date string.
+ *
+ * @param mixed $value Seconds, a date string, or nothing.
+ * @return int 0 when there is none.
+ */
+function blueworx_subscription_time( $value ) {
+	if ( is_numeric( $value ) ) {
+		return (int) $value;
+	}
+
+	$time = is_string( $value ) && '' !== $value ? strtotime( $value ) : false;
+
+	return false === $time ? 0 : (int) $time;
 }
 
 /**
@@ -276,7 +325,7 @@ function blueworx_subscription_row( $raw ) {
 		'currency'       => isset( $price['currency'] ) ? strtoupper( (string) $price['currency'] ) : '',
 		'interval'       => isset( $price['recurring_interval'] ) ? (string) $price['recurring_interval'] : '',
 		'interval_count' => isset( $price['recurring_interval_count'] ) ? max( 1, (int) $price['recurring_interval_count'] ) : 1,
-		'renews'         => isset( $raw['current_period_end_at'] ) ? (int) $raw['current_period_end_at'] : 0,
+		'renews'         => blueworx_subscription_time( isset( $raw['current_period_end_at'] ) ? $raw['current_period_end_at'] : 0 ),
 	);
 }
 
