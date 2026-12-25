@@ -277,6 +277,11 @@ test.describe('The admin screen', () => {
     await expect(row).toContainText('Ends June 1, 2027');
   });
 
+  test('a cancelled plan shows no renewal date', async ({ page }) => {
+    const renews = page.locator('tr[data-subscription="sub-aaaa-old"] td').nth(3);
+    await expect(renews).toHaveText('—');
+  });
+
   test('a test purchase is marked as one, and a chosen amount is used', async ({ page }) => {
     const row = page.locator('tr[data-subscription="sub-bbbb-yen"]');
     await expect(row.locator('.bw-badge', { hasText: 'Test' })).toHaveCount(1);

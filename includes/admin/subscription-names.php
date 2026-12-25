@@ -253,7 +253,8 @@ function blueworx_subscription_names_render() {
 											<td class="bw-table__num"><?php echo esc_html( blueworx_subscription_price_line( $row ) ); ?></td>
 											<td>
 												<?php
-												if ( '' === $renewal ) {
+												// A cancelled or ended plan does not renew, so it shows no date.
+												if ( '' === $renewal || ! in_array( $row['status'], blueworx_subscription_live_statuses(), true ) ) {
 													echo esc_html( '—' );
 												} elseif ( ! empty( $row['ends'] ) ) {
 													/* translators: %s: the date a subscription set to cancel ends. */
