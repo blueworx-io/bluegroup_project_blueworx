@@ -29,6 +29,7 @@ require_once BLUEWORX_SITE_PATH . 'includes/public/quote.php';
 // After roles.php — the Sales panels it adds to the Labs dashboard are gated on
 // that file's capability.
 require_once BLUEWORX_SITE_PATH . 'includes/public/labs-dashboard.php';
+require_once BLUEWORX_SITE_PATH . 'includes/public/subscriptions.php';
 // After pages.php — the handler asks it which page is being rendered.
 require_once BLUEWORX_SITE_PATH . 'includes/public/contact-form.php';
 // After labs-dashboard.php — signing in lands people on the dashboard it finds.

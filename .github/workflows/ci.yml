@@ -13,4 +13,10 @@ jobs:
       # input defaults to `main`, so without it the v1 workflow would run
       # against whatever is on the foundation's main branch today.
       foundation_ref: v1
+      # Keep identical to release.yml's input of the same name.
+      exclude_paths: |
+        /scripts
+        /dist
+        /CHANGELOG.md
+        /.wp-test
     secrets: inherit

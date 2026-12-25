@@ -4,7 +4,7 @@ Tags:              marketing, landing page, site, front-end
 Requires at least: 5.0
 Tested up to:      6.9
 Requires PHP:      8.0
-Stable tag:        1.23.1
+Stable tag:        1.24.2
 License:           GPL-2.0-or-later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -44,6 +44,15 @@ Paste the form shortcode into Settings > BlueWorx Site. The Contact page renders
 Copy each plan's price ID out of SureCart and paste it into the matching box under Settings > BlueWorx Site, one for monthly and one for annual. The boxes there now list every Support package plus Hosting and ClubHouse, and each one then shows SureCart's price with its button going to checkout. Leave a plan blank to keep the price built into the plugin.
 
 == Changelog ==
+
+= 1.24.2 =
+* Cancelled plans on Settings > Subscription names no longer show a renewal date.
+
+= 1.24.1 =
+* The site now offers each new version of this plugin on its Plugins screen, so updates no longer need uploading by hand.
+
+= 1.24.0 =
+* Adds Settings > Subscription names: give each SureCart subscription a name saying what it is for (a website or an email account). Clients see the name, product, price and renewal date of each of their own subscriptions on the customer dashboard. Other BlueWorx tools can ask for a name with the `blueworx_subscription_name` filter.
 
 = 1.23.1 =
 * Fixes the whole site going down after updating to 1.23.0 with BlueWorx Labs active.
