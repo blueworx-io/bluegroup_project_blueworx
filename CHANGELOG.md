@@ -10,6 +10,43 @@ headless app**. That history is preserved in git. Since 1.1.0 the repository
 before 1.1.2) — the same marketing site, rendered by WordPress instead of served
 headlessly from Netlify.
 
+## [1.24.2] - 2026-12-25
+
+### Fixed
+
+- Cancelled plans on Settings > Subscription names no longer show a renewal date.
+
+## [1.24.1] - 2026-12-25
+
+### Added
+
+- The site now offers each new version of this plugin on its Plugins screen, so updates no longer need uploading by hand.
+
+## [1.24.0] - 2026-12-24
+
+### Added
+
+- **Subscription names.** A new screen, Settings > Subscription names, lists
+  every SureCart subscription (client, product, price, renewal date) and lets
+  an administrator say what each one is for, such as "comsquash.club" or
+  "Email: steve@...". A client with seven subscriptions gets seven names.
+  The names are kept on this site; SureCart is not changed.
+- **Clients see them on their dashboard.** The Plans and Billing panels of the
+  customer dashboard (/customer-dashboard/) now start with each of the
+  client's own live subscriptions: its name, product, price and renewal date.
+  A subscription with no name shows the product only. A client never sees
+  anybody else's.
+- **Prices are what the client pays.** Three mailboxes at £5 show £15, and a
+  pay-what-you-want plan shows the amount chosen. A plan set to cancel says
+  when it ends rather than when it renews, and a test purchase is marked Test.
+- **A filter for other tools on this site.** `apply_filters(
+  'blueworx_subscription_name', '', $surecart_subscription_id )` returns the
+  saved name, or '' when there is none. Forge uses it.
+- The Subscription names screen shows 50 subscriptions a page and asks SureCart
+  for one page at a time, so a store of any size opens it quickly and every
+  subscription can be reached. Prices use each currency's own decimals (a yen
+  has none).
+
 ## [1.23.1] - 2026-09-23
 
 ### Fixed

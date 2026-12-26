@@ -82,7 +82,11 @@ add_filter( 'the_content', function ( $content ) {
 
 	$views = apply_filters(
 		'blueworx_store_views',
-		array( array( 'key' => 'dashboard', 'label' => 'Dashboard', 'shortcode' => '' ) )
+		array(
+			array( 'key' => 'dashboard', 'label' => 'Dashboard', 'shortcode' => '' ),
+			array( 'key' => 'plans', 'label' => 'Plans', 'shortcode' => '' ),
+			array( 'key' => 'billing', 'label' => 'Billing', 'shortcode' => '' ),
+		)
 	);
 
 	$nav    = '';
@@ -90,8 +94,13 @@ add_filter( 'the_content', function ( $content ) {
 	foreach ( $views as $view ) {
 		$nav .= '<a data-view-link="' . esc_attr( $view['key'] ) . '" href="?view=' . esc_attr( $view['key'] ) . '">' . esc_html( $view['label'] ) . '</a>';
 
-		if ( ! empty( $view['shortcode'] ) ) {
-			$panels .= '<section data-panel="' . esc_attr( $view['key'] ) . '">' . do_shortcode( '[' . $view['shortcode'] . ']' ) . '</section>';
+		// Like the real dashboard: every view is drawn, and each panel's body
+		// goes through blueworx_store_panel before it is printed.
+		$body = ! empty( $view['shortcode'] ) ? do_shortcode( '[' . $view['shortcode'] . ']' ) : '';
+		$body = (string) apply_filters( 'blueworx_store_panel', $body, (string) $view['key'], array() );
+
+		if ( '' !== $body ) {
+			$panels .= '<section data-panel="' . esc_attr( $view['key'] ) . '">' . $body . '</section>';
 		}
 	}
 
